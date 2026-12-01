@@ -116,35 +116,38 @@ final class LazyAssertionVerifyNowTypeSpecifyingExtension implements MethodTypeS
                         $currentSpecifiedTypes,
                     );
                 }
-            } elseif ($allMode && $this->isSupportedAllNotAssertion($operation['name'])) {
-                // @phpstan-ignore phpstanApi.method
-                $currentSpecifiedTypes = AssertHelper::handleAllNot(
-                    $this->typeSpecifier,
-                    $scope,
-                    $operation['name'],
-                    $arguments,
-                );
-            // @phpstan-ignore phpstanApi.method
-            } elseif (AssertHelper::isSupported($operation['name'], $arguments)) {
-                // @phpstan-ignore phpstanApi.method
-                $currentSpecifiedTypes = AssertHelper::specifyTypes(
-                    $this->typeSpecifier,
-                    $scope,
-                    $operation['name'],
-                    $arguments,
-                    $nullOrMode,
-                );
-
-                if ($allMode) {
+            } else {
+                if ($allMode && $this->isSupportedAllNotAssertion($operation['name'])) {
                     // @phpstan-ignore phpstanApi.method
-                    $currentSpecifiedTypes = AssertHelper::handleAll(
+                    $currentSpecifiedTypes = AssertHelper::handleAllNot(
                         $this->typeSpecifier,
                         $scope,
-                        $currentSpecifiedTypes,
+                        $operation['name'],
+                        $arguments,
                     );
+                } else {
+                    // @phpstan-ignore phpstanApi.method
+                    if (!AssertHelper::isSupported($operation['name'], $arguments)) {
+                        continue;
+                    }
+
+                    $currentSpecifiedTypes = AssertHelper::specifyTypes( // @phpstan-ignore phpstanApi.method
+                        $this->typeSpecifier,
+                        $scope,
+                        $operation['name'],
+                        $arguments,
+                        $nullOrMode,
+                    );
+
+                    if ($allMode) {
+                        // @phpstan-ignore phpstanApi.method
+                        $currentSpecifiedTypes = AssertHelper::handleAll(
+                            $this->typeSpecifier,
+                            $scope,
+                            $currentSpecifiedTypes,
+                        );
+                    }
                 }
-            } else {
-                continue;
             }
 
             $specifiedTypes = $specifiedTypes->unionWith($currentSpecifiedTypes);
@@ -157,7 +160,9 @@ final class LazyAssertionVerifyNowTypeSpecifyingExtension implements MethodTypeS
     private function extractOperations(Expr $expression): ?array
     {
         if ($expression instanceof StaticCall) {
-            return $this->isLazyFactoryCall($expression) ? [] : null;
+            return $this->isLazyFactoryCall($expression)
+                ? []
+                : null;
         }
 
         if (!$expression instanceof MethodCall || !$expression->name instanceof Identifier) {
